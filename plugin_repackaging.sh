@@ -302,6 +302,7 @@ PY
 
 			echo "Exporting requirements.txt from uv.lock..."
 			uv export --format requirements-txt -o requirements.txt \
+				--all-groups \
 				${UV_PLATFORM:+--python-platform ${UV_PLATFORM}} \
 				--python-version "${UV_PY_VERSION}" ${UV_PRERELEASE_FLAG}
 			if [[ $? -ne 0 ]]; then
