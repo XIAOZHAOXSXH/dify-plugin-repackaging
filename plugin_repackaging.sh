@@ -1,5 +1,6 @@
 #!/bin/bash
 # author: Junjie.M
+# Fixed version: added dev-dependencies = false and dev dependency group cleanup
 
 DEFAULT_GITHUB_API_URL=https://github.com
 DEFAULT_MARKETPLACE_API_URL=https://marketplace.dify.ai
@@ -151,18 +152,89 @@ repackage(){
 		echo "⚠ Warning: No pyproject.toml or requirements.txt found"
 	fi
 
+	# ============================================================
+	# FIX: Remove dev dependency groups from pyproject.toml
+	# Dev dependencies (like black) are NOT needed at runtime
+	# but cause uv resolution failures in offline environments
+	# ============================================================
+	remove_dev_dependencies() {
+		local PYFILE="$1"
+		[ -f "$PYFILE" ] || return 0
+		python3 -c "
+import re
+
+with open('$PYFILE', 'r') as f:
+    content = f.read()
+
+original = content
+
+# Remove dev = [...] entries in [dependency-groups] section
+# Handle both single-line and multi-line array formats
+content = re.sub(
+    r'dev\s*=\s*\[[^\]]*\][,]?\s*\n?',
+    '',
+    content,
+    flags=re.DOTALL
+)
+
+# If [dependency-groups] is now empty, remove the entire section
+# Case 1: section followed by another section
+content = re.sub(
+    r'\[dependency-groups\]\s*\n(?=\[)',
+    '',
+    content
+)
+# Case 2: section at end of file
+content = re.sub(
+    r'\n*\[dependency-groups\]\s*$',
+    '',
+    content
+)
+
+# Also clean up [project.optional-dependencies] dev entries
+content = re.sub(
+    r'dev\s*=\s*\[[^\]]*\][,]?\s*\n?',
+    '',
+    content,
+    flags=re.DOTALL
+)
+
+# Clean up empty [project.optional-dependencies]
+content = re.sub(
+    r'\[project\.optional-dependencies\]\s*\n(?=\[)',
+    '',
+    content
+)
+content = re.sub(
+    r'\n*\[project\.optional-dependencies\]\s*$',
+    '',
+    content
+)
+
+with open('$PYFILE', 'w') as f:
+    f.write(content)
+
+if content != original:
+    print('Removed dev dependency groups from $PYFILE')
+else:
+    print('No dev dependency groups found in $PYFILE')
+"
+	}
+
 	# Inject [tool.uv] config into pyproject.toml (runtime will use local wheels offline)
+	# FIX: Added dev-dependencies = false to prevent uv from resolving dev deps
 	inject_uv_into_pyproject() {
 		local PYFILE="$1"
 		[ -f "$PYFILE" ] || return 0
 	awk '
-		BEGIN { in_uv=0; saw_uv=0; saw_no=0; saw_find=0; saw_pre=0 }
-		function print_missing(){ if (!saw_no) print "no-index = true"; if (!saw_find) print "find-links = [\"./wheels\"]"; if (!saw_pre) print "prerelease = \"allow\"" }
-		/^[ \t]*\[tool\.uv\][ \t]*$/ { saw_uv=1; in_uv=1; saw_no=0; saw_find=0; saw_pre=0; print; next }
+		BEGIN { in_uv=0; saw_uv=0; saw_no=0; saw_find=0; saw_pre=0; saw_dev=0 }
+		function print_missing(){ if (!saw_no) print "no-index = true"; if (!saw_find) print "find-links = [\"./wheels\"]"; if (!saw_pre) print "prerelease = \"allow\""; if (!saw_dev) print "dev-dependencies = false" }
+		/^[ \t]*\[tool\.uv\][ \t]*$/ { saw_uv=1; in_uv=1; saw_no=0; saw_find=0; saw_pre=0; saw_dev=0; print; next }
 		{ if (in_uv && $0 ~ /^[ \t]*\[/) { print_missing(); in_uv=0 } }
 		{ if (in_uv && $0 ~ /^[ \t]*no-index[ \t]*=/) { print "no-index = true"; saw_no=1; next } }
 		{ if (in_uv && $0 ~ /^[ \t]*find-links[ \t]*=/) { print "find-links = [\"./wheels\"]"; saw_find=1; next } }
 		{ if (in_uv && $0 ~ /^[ \t]*prerelease[ \t]*=/) { print "prerelease = \"allow\""; saw_pre=1; next } }
+		{ if (in_uv && $0 ~ /^[ \t]*dev-dependencies[ \t]*=/) { print "dev-dependencies = false"; saw_dev=1; next } }
 		{ print }
 		END {
 			if (in_uv) { print_missing() }
@@ -172,6 +244,7 @@ repackage(){
 				print "no-index = true"
 				print "find-links = [\"./wheels\"]"
 				print "prerelease = \"allow\""
+				print "dev-dependencies = false"
 			}
 		}
 		' "$PYFILE" > "$PYFILE.tmp" && mv "$PYFILE.tmp" "$PYFILE"
@@ -283,9 +356,11 @@ PY
 	echo "Step 2: Processing dependencies"
 	echo "=========================================="
 
-	# Inject [tool.uv] config to enable offline wheel usage
+	# FIX: First remove dev dependency groups, then inject [tool.uv] config
 	if [ -f "pyproject.toml" ]; then
-		echo "Found pyproject.toml, injecting [tool.uv] configuration..."
+		echo "Found pyproject.toml, removing dev dependency groups..."
+		remove_dev_dependencies "pyproject.toml"
+		echo "Injecting [tool.uv] configuration..."
 		inject_uv_into_pyproject "pyproject.toml"
 	fi
 
@@ -293,7 +368,8 @@ PY
 		if command -v uv &> /dev/null; then
 			echo "Generating uv.lock file..."
 			uv lock ${UV_PLATFORM:+--python-platform ${UV_PLATFORM}} \
-				--python-version "${UV_PY_VERSION}" ${UV_PRERELEASE_FLAG}
+				--python-version "${UV_PY_VERSION}" ${UV_PRERELEASE_FLAG} \
+				--no-dev
 			if [[ $? -ne 0 ]]; then
 				echo "✗ Error: uv lock failed"
 				exit 1
@@ -303,7 +379,8 @@ PY
 			echo "Exporting requirements.txt from uv.lock..."
 			uv export --format requirements-txt -o requirements.txt \
 				${UV_PLATFORM:+--python-platform ${UV_PLATFORM}} \
-				--python-version "${UV_PY_VERSION}" ${UV_PRERELEASE_FLAG}
+				--python-version "${UV_PY_VERSION}" ${UV_PRERELEASE_FLAG} \
+				--no-dev
 			if [[ $? -ne 0 ]]; then
 				echo "✗ Error: uv export failed"
 				exit 1
