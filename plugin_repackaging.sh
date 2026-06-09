@@ -19,7 +19,7 @@ OS_TYPE=$(echo "$OS_TYPE" | tr '[:upper:]' '[:lower:]')
 
 CMD_NAME="dify-plugin-${OS_TYPE}-amd64"
 if [[ "arm64" == "$ARCH_NAME" || "aarch64" == "$ARCH_NAME" ]]; then
-	CMD_NAME="dify-plugin-${OS_TYPE}-arm64"
+        CMD_NAME="dify-plugin-${OS_TYPE}-arm64"
 fi
 
 # Cross packaging / resolution controls
@@ -29,415 +29,562 @@ PACKAGE_SUFFIX="offline"
 PRERELEASE_ALLOW=0
 
 market(){
-	if [[ -z "$2" || -z "$3" || -z "$4" ]]; then
-		echo ""
-		echo "Usage: "$0" market [plugin author] [plugin name] [plugin version]"
-		echo "Example:"
-		echo "	"$0" market junjiem mcp_sse 0.0.1"
-		echo "	"$0" market langgenius agent 0.0.9"
-		echo ""
-		exit 1
-	fi
-	PLUGIN_AUTHOR=$2
-	PLUGIN_NAME=$3
-	PLUGIN_VERSION=$4
-	PLUGIN_PACKAGE_PATH=${CURR_DIR}/${PLUGIN_AUTHOR}-${PLUGIN_NAME}_${PLUGIN_VERSION}.difypkg
-	PLUGIN_DOWNLOAD_URL=${MARKETPLACE_API_URL}/api/v1/plugins/${PLUGIN_AUTHOR}/${PLUGIN_NAME}/${PLUGIN_VERSION}/download
+        if [[ -z "$2" || -z "$3" || -z "$4" ]]; then
+                echo ""
+                echo "Usage: "$0" market [plugin author] [plugin name] [plugin version]"
+                echo "Example:"
+                echo "  "$0" market junjiem mcp_sse 0.0.1"
+                echo "  "$0" market langgenius agent 0.0.9"
+                echo ""
+                exit 1
+        fi
+        PLUGIN_AUTHOR=$2
+        PLUGIN_NAME=$3
+        PLUGIN_VERSION=$4
+        PLUGIN_PACKAGE_PATH=${CURR_DIR}/${PLUGIN_AUTHOR}-${PLUGIN_NAME}_${PLUGIN_VERSION}.difypkg
+        PLUGIN_DOWNLOAD_URL=${MARKETPLACE_API_URL}/api/v1/plugins/${PLUGIN_AUTHOR}/${PLUGIN_NAME}/${PLUGIN_VERSION}/download
 
-	echo ""
-	echo "=========================================="
-	echo "Downloading from Dify Marketplace"
-	echo "=========================================="
-	echo "Author: ${PLUGIN_AUTHOR}"
-	echo "Plugin: ${PLUGIN_NAME}"
-	echo "Version: ${PLUGIN_VERSION}"
-	echo "URL: ${PLUGIN_DOWNLOAD_URL}"
+        echo ""
+        echo "=========================================="
+        echo "Downloading from Dify Marketplace"
+        echo "=========================================="
+        echo "Author: ${PLUGIN_AUTHOR}"
+        echo "Plugin: ${PLUGIN_NAME}"
+        echo "Version: ${PLUGIN_VERSION}"
+        echo "URL: ${PLUGIN_DOWNLOAD_URL}"
 
-	curl -L -o ${PLUGIN_PACKAGE_PATH} ${PLUGIN_DOWNLOAD_URL}
-	if [[ $? -ne 0 ]]; then
-		echo "✗ Error: Download failed"
-		echo "  Please check the plugin author, name, and version"
-		exit 1
-	fi
+        curl -L -o ${PLUGIN_PACKAGE_PATH} ${PLUGIN_DOWNLOAD_URL}
+        if [[ $? -ne 0 ]]; then
+                echo "✗ Error: Download failed"
+                echo "  Please check the plugin author, name, and version"
+                exit 1
+        fi
 
-	DOWNLOADED_SIZE=$(du -h "${PLUGIN_PACKAGE_PATH}" | cut -f1)
-	echo "✓ Downloaded successfully (${DOWNLOADED_SIZE})"
+        DOWNLOADED_SIZE=$(du -h "${PLUGIN_PACKAGE_PATH}" | cut -f1)
+        echo "✓ Downloaded successfully (${DOWNLOADED_SIZE})"
 
-	repackage ${PLUGIN_PACKAGE_PATH}
+        repackage ${PLUGIN_PACKAGE_PATH}
 }
 
 github(){
-	if [[ -z "$2" || -z "$3" || -z "$4" ]]; then
-		echo ""
-		echo "Usage: "$0" github [Github repo] [Release title] [Assets name (include .difypkg suffix)]"
-		echo "Example:"
-		echo "	"$0" github junjiem/dify-plugin-tools-dbquery v0.0.2 db_query.difypkg"
-		echo "	"$0" github https://github.com/junjiem/dify-plugin-agent-mcp_sse 0.0.1 agent-mcp_see.difypkg"
-		echo ""
-		exit 1
-	fi
-	GITHUB_REPO=$2
-	if [[ "${GITHUB_REPO}" != "${GITHUB_API_URL}"* ]]; then
-		GITHUB_REPO="${GITHUB_API_URL}/${GITHUB_REPO}"
-	fi
-	RELEASE_TITLE=$3
-	ASSETS_NAME=$4
-	PLUGIN_NAME="${ASSETS_NAME%.difypkg}"
-	PLUGIN_PACKAGE_PATH=${CURR_DIR}/${PLUGIN_NAME}-${RELEASE_TITLE}.difypkg
-	PLUGIN_DOWNLOAD_URL=${GITHUB_REPO}/releases/download/${RELEASE_TITLE}/${ASSETS_NAME}
+        if [[ -z "$2" || -z "$3" || -z "$4" ]]; then
+                echo ""
+                echo "Usage: "$0" github [Github repo] [Release title] [Assets name (include .difypkg suffix)]"
+                echo "Example:"
+                echo "  "$0" github junjiem/dify-plugin-tools-dbquery v0.0.2 db_query.difypkg"
+                echo "  "$0" github https://github.com/junjiem/dify-plugin-agent-mcp_sse 0.0.1 agent-mcp_see.difypkg"
+                echo ""
+                exit 1
+        fi
+        GITHUB_REPO=$2
+        if [[ "${GITHUB_REPO}" != "${GITHUB_API_URL}"* ]]; then
+                GITHUB_REPO="${GITHUB_API_URL}/${GITHUB_REPO}"
+        fi
+        RELEASE_TITLE=$3
+        ASSETS_NAME=$4
+        PLUGIN_NAME="${ASSETS_NAME%.difypkg}"
+        PLUGIN_PACKAGE_PATH=${CURR_DIR}/${PLUGIN_NAME}-${RELEASE_TITLE}.difypkg
+        PLUGIN_DOWNLOAD_URL=${GITHUB_REPO}/releases/download/${RELEASE_TITLE}/${ASSETS_NAME}
 
-	echo ""
-	echo "=========================================="
-	echo "Downloading from GitHub"
-	echo "=========================================="
-	echo "Repository: ${GITHUB_REPO}"
-	echo "Release: ${RELEASE_TITLE}"
-	echo "Asset: ${ASSETS_NAME}"
-	echo "URL: ${PLUGIN_DOWNLOAD_URL}"
+        echo ""
+        echo "=========================================="
+        echo "Downloading from GitHub"
+        echo "=========================================="
+        echo "Repository: ${GITHUB_REPO}"
+        echo "Release: ${RELEASE_TITLE}"
+        echo "Asset: ${ASSETS_NAME}"
+        echo "URL: ${PLUGIN_DOWNLOAD_URL}"
 
-	curl -L -o ${PLUGIN_PACKAGE_PATH} ${PLUGIN_DOWNLOAD_URL}
-	if [[ $? -ne 0 ]]; then
-		echo "✗ Error: Download failed"
-		echo "  Please check the GitHub repo, release title, and asset name"
-		exit 1
-	fi
+        curl -L -o ${PLUGIN_PACKAGE_PATH} ${PLUGIN_DOWNLOAD_URL}
+        if [[ $? -ne 0 ]]; then
+                echo "✗ Error: Download failed"
+                echo "  Please check the GitHub repo, release title, and asset name"
+                exit 1
+        fi
 
-	DOWNLOADED_SIZE=$(du -h "${PLUGIN_PACKAGE_PATH}" | cut -f1)
-	echo "✓ Downloaded successfully (${DOWNLOADED_SIZE})"
+        DOWNLOADED_SIZE=$(du -h "${PLUGIN_PACKAGE_PATH}" | cut -f1)
+        echo "✓ Downloaded successfully (${DOWNLOADED_SIZE})"
 
-	repackage ${PLUGIN_PACKAGE_PATH}
+        repackage ${PLUGIN_PACKAGE_PATH}
 }
 
 _local(){
-	echo $2
-	if [[ -z "$2" ]]; then
-		echo ""
-		echo "Usage: "$0" local [difypkg path]"
-		echo "Example:"
-		echo "	"$0" local ./db_query.difypkg"
-		echo "	"$0" local /root/dify-plugin/db_query.difypkg"
-		echo ""
-		exit 1
-	fi
-	PLUGIN_PACKAGE_PATH=`realpath $2`
-	repackage ${PLUGIN_PACKAGE_PATH}
+        echo $2
+        if [[ -z "$2" ]]; then
+                echo ""
+                echo "Usage: "$0" local [difypkg path]"
+                echo "Example:"
+                echo "  "$0" local ./db_query.difypkg"
+                echo "  "$0" local /root/dify-plugin/db_query.difypkg"
+                echo ""
+                exit 1
+        fi
+        PLUGIN_PACKAGE_PATH=`realpath $2`
+        repackage ${PLUGIN_PACKAGE_PATH}
 }
 
 repackage(){
-	local PACKAGE_PATH=$1
-	PACKAGE_NAME_WITH_EXTENSION=`basename ${PACKAGE_PATH}`
-	PACKAGE_NAME="${PACKAGE_NAME_WITH_EXTENSION%.*}"
+        local PACKAGE_PATH=$1
+        PACKAGE_NAME_WITH_EXTENSION=`basename ${PACKAGE_PATH}`
+        PACKAGE_NAME="${PACKAGE_NAME_WITH_EXTENSION%.*}"
 
-	echo ""
-	echo "=========================================="
-	echo "Dify Plugin Repackaging Tool"
-	echo "=========================================="
-	echo "Source: ${PACKAGE_PATH}"
-	echo "Work directory: ${CURR_DIR}/${PACKAGE_NAME}"
+        echo ""
+        echo "=========================================="
+        echo "Dify Plugin Repackaging Tool"
+        echo "=========================================="
+        echo "Source: ${PACKAGE_PATH}"
+        echo "Work directory: ${CURR_DIR}/${PACKAGE_NAME}"
 
-	# Extract plugin package
-	echo ""
-	echo "Extracting plugin package..."
-	install_unzip
-	unzip -o ${PACKAGE_PATH} -d ${CURR_DIR}/${PACKAGE_NAME}
-	if [[ $? -ne 0 ]]; then
-		echo "✗ Error: Failed to extract package"
-		exit 1
-	fi
-	echo "✓ Package extracted successfully"
+        # Extract plugin package
+        echo ""
+        echo "Extracting plugin package..."
+        install_unzip
+        unzip -o ${PACKAGE_PATH} -d ${CURR_DIR}/${PACKAGE_NAME}
+        if [[ $? -ne 0 ]]; then
+                echo "✗ Error: Failed to extract package"
+                exit 1
+        fi
+        echo "✓ Package extracted successfully"
 
-	cd ${CURR_DIR}/${PACKAGE_NAME} || exit 1
-	if [ ! -f "pyproject.toml" ] && [ ! -f "requirements.txt" ]; then
-		echo "⚠ Warning: No pyproject.toml or requirements.txt found"
-	fi
+        cd ${CURR_DIR}/${PACKAGE_NAME} || exit 1
+        if [ ! -f "pyproject.toml" ] && [ ! -f "requirements.txt" ]; then
+                echo "⚠ Warning: No pyproject.toml or requirements.txt found"
+        fi
 
-	# Inject [tool.uv] config into pyproject.toml (runtime will use local wheels offline)
-	inject_uv_into_pyproject() {
-		local PYFILE="$1"
-		[ -f "$PYFILE" ] || return 0
-	awk '
-		BEGIN { in_uv=0; saw_uv=0; saw_no=0; saw_find=0; saw_pre=0 }
-		function print_missing(){ if (!saw_no) print "no-index = true"; if (!saw_find) print "find-links = [\"./wheels\"]"; if (!saw_pre) print "prerelease = \"allow\"" }
-		/^[ \t]*\[tool\.uv\][ \t]*$/ { saw_uv=1; in_uv=1; saw_no=0; saw_find=0; saw_pre=0; print; next }
-		{ if (in_uv && $0 ~ /^[ \t]*\[/) { print_missing(); in_uv=0 } }
-		{ if (in_uv && $0 ~ /^[ \t]*no-index[ \t]*=/) { print "no-index = true"; saw_no=1; next } }
-		{ if (in_uv && $0 ~ /^[ \t]*find-links[ \t]*=/) { print "find-links = [\"./wheels\"]"; saw_find=1; next } }
-		{ if (in_uv && $0 ~ /^[ \t]*prerelease[ \t]*=/) { print "prerelease = \"allow\""; saw_pre=1; next } }
-		{ print }
-		END {
-			if (in_uv) { print_missing() }
-			if (!saw_uv) {
-				print ""
-				print "[tool.uv]"
-				print "no-index = true"
-				print "find-links = [\"./wheels\"]"
-				print "prerelease = \"allow\""
-			}
-		}
-		' "$PYFILE" > "$PYFILE.tmp" && mv "$PYFILE.tmp" "$PYFILE"
-		echo "Injected [tool.uv] into $PYFILE"
-	}
+        # Inject [tool.uv] config into pyproject.toml (runtime will use local wheels offline)
+        inject_uv_into_pyproject() {
+                local PYFILE="$1"
+                [ -f "$PYFILE" ] || return 0
+        awk '
+                BEGIN { in_uv=0; saw_uv=0; saw_no=0; saw_find=0; saw_pre=0 }
+                function print_missing(){ if (!saw_no) print "no-index = true"; if (!saw_find) print "find-links = [\"./wheels\"]"; if (!saw_pre) print "prerelease = \"allow\"" }
+                /^[ \t]*\[tool\.uv\][ \t]*$/ { saw_uv=1; in_uv=1; saw_no=0; saw_find=0; saw_pre=0; print; next }
+                { if (in_uv && $0 ~ /^[ \t]*\[/) { print_missing(); in_uv=0 } }
+                { if (in_uv && $0 ~ /^[ \t]*no-index[ \t]*=/) { print "no-index = true"; saw_no=1; next } }
+                { if (in_uv && $0 ~ /^[ \t]*find-links[ \t]*=/) { print "find-links = [\"./wheels\"]"; saw_find=1; next } }
+                { if (in_uv && $0 ~ /^[ \t]*prerelease[ \t]*=/) { print "prerelease = \"allow\""; saw_pre=1; next } }
+                { print }
+                END {
+                        if (in_uv) { print_missing() }
+                        if (!saw_uv) {
+                                print ""
+                                print "[tool.uv]"
+                                print "no-index = true"
+                                print "find-links = [\"./wheels\"]"
+                                print "prerelease = \"allow\""
+                        }
+                }
+                ' "$PYFILE" > "$PYFILE.tmp" && mv "$PYFILE.tmp" "$PYFILE"
+                echo "Injected [tool.uv] into $PYFILE"
+        }
 
-	if python3 -m pip --version &> /dev/null 2>&1; then
-		PIP_CMD="python3 -m pip"
-	elif command -v pip &> /dev/null && pip --version &> /dev/null 2>&1; then
-		PIP_CMD=pip
-	elif command -v pip3 &> /dev/null && pip3 --version &> /dev/null 2>&1; then
-		PIP_CMD=pip3
-	else
-		echo "pip not found. Install: python3 -m ensurepip --upgrade"
-		exit 1
-	fi
-	echo "✓ Using pip: ${PIP_CMD}"
+        if python3 -m pip --version &> /dev/null 2>&1; then
+                PIP_CMD="python3 -m pip"
+        elif command -v pip &> /dev/null && pip --version &> /dev/null 2>&1; then
+                PIP_CMD=pip
+        elif command -v pip3 &> /dev/null && pip3 --version &> /dev/null 2>&1; then
+                PIP_CMD=pip3
+        else
+                echo "pip not found. Install: python3 -m ensurepip --upgrade"
+                exit 1
+        fi
+        echo "✓ Using pip: ${PIP_CMD}"
 
-	# ============================================
-	# Step 1: Detect Python and platform configuration
-	# ============================================
-	echo ""
-	echo "=========================================="
-	echo "Step 1: Detecting Python and platform"
-	echo "=========================================="
+        # ============================================
+        # Step 1: Detect Python and platform configuration
+        # ============================================
+        echo ""
+        echo "=========================================="
+        echo "Step 1: Detecting Python and platform"
+        echo "=========================================="
 
-	# Detect Python version
-	PYTHON_CMD_FOR_UV="python3"
-	PY_VERSION_FULL=$(python3 --version 2>&1 | awk '{print $2}')
-	PY_MAJOR=$(echo $PY_VERSION_FULL | cut -d. -f1)
-	PY_MINOR=$(echo $PY_VERSION_FULL | cut -d. -f2)
-	PYTHON_VERSION=$PY_VERSION_FULL
+        # Detect Python version
+        PYTHON_CMD_FOR_UV="python3"
+        PY_VERSION_FULL=$(python3 --version 2>&1 | awk '{print $2}')
+        PY_MAJOR=$(echo $PY_VERSION_FULL | cut -d. -f1)
+        PY_MINOR=$(echo $PY_VERSION_FULL | cut -d. -f2)
+        PYTHON_VERSION=$PY_VERSION_FULL
 
-	echo "Detected Python: $PYTHON_VERSION"
+        echo "Detected Python: $PYTHON_VERSION"
 
-	# If Python is 3.14+, try to use 3.12 or 3.13 for better compatibility
-	if [ "$PY_MAJOR" -eq 3 ] && [ "$PY_MINOR" -ge 14 ]; then
-		echo "⚠ Warning: Python $PYTHON_VERSION is too new for some packages"
-		if command -v python3.12 &> /dev/null; then
-			PYTHON_CMD_FOR_UV="python3.12"
-			PYTHON_VERSION=$($PYTHON_CMD_FOR_UV --version 2>&1 | awk '{print $2}')
-			echo "✓ Switched to python3.12 ($PYTHON_VERSION) for better compatibility"
-		elif command -v python3.13 &> /dev/null; then
-			PYTHON_CMD_FOR_UV="python3.13"
-			PYTHON_VERSION=$($PYTHON_CMD_FOR_UV --version 2>&1 | awk '{print $2}')
-			echo "✓ Switched to python3.13 ($PYTHON_VERSION) for better compatibility"
-		else
-			echo "⚠ Warning: No compatible Python version found, proceeding with $PYTHON_VERSION"
-		fi
-	else
-		echo "✓ Python version $PYTHON_VERSION is compatible"
-	fi
+        # If Python is 3.14+, try to use 3.12 or 3.13 for better compatibility
+        if [ "$PY_MAJOR" -eq 3 ] && [ "$PY_MINOR" -ge 14 ]; then
+                echo "⚠ Warning: Python $PYTHON_VERSION is too new for some packages"
+                if command -v python3.12 &> /dev/null; then
+                        PYTHON_CMD_FOR_UV="python3.12"
+                        PYTHON_VERSION=$($PYTHON_CMD_FOR_UV --version 2>&1 | awk '{print $2}')
+                        echo "✓ Switched to python3.12 ($PYTHON_VERSION) for better compatibility"
+                elif command -v python3.13 &> /dev/null; then
+                        PYTHON_CMD_FOR_UV="python3.13"
+                        PYTHON_VERSION=$($PYTHON_CMD_FOR_UV --version 2>&1 | awk '{print $2}')
+                        echo "✓ Switched to python3.13 ($PYTHON_VERSION) for better compatibility"
+                else
+                        echo "⚠ Warning: No compatible Python version found, proceeding with $PYTHON_VERSION"
+                fi
+        else
+                echo "✓ Python version $PYTHON_VERSION is compatible"
+        fi
 
-	# Extract Python major.minor for uv
-	UV_PY_VERSION=$($PYTHON_CMD_FOR_UV - <<'PY'
+        # Extract Python major.minor for uv
+        UV_PY_VERSION=$($PYTHON_CMD_FOR_UV - <<'PY'
 import sys
 print(f"{sys.version_info.major}.{sys.version_info.minor}")
 PY
 )
 
-	# Determine uv target platform to avoid cross-platform dependency conflicts
-	local UV_PLATFORM=""
-	if [[ -n "$RAW_PLATFORM" ]]; then
-		case "$RAW_PLATFORM" in
-			*linux*|*manylinux* )
-				UV_PLATFORM="linux"
-				echo "Target platform: Linux (cross-compilation from $OS_TYPE)"
-				;;
-			*macos*|*darwin* )
-				UV_PLATFORM="macos"
-				echo "Target platform: macOS (cross-compilation from $OS_TYPE)"
-				;;
-			*win* )
-				UV_PLATFORM="windows"
-				echo "Target platform: Windows (cross-compilation from $OS_TYPE)"
-				;;
-			* )
-				UV_PLATFORM=""
-				echo "Target platform: current ($OS_TYPE)"
-				;;
-		esac
-	else
-		if [[ "$OS_TYPE" == "darwin" ]]; then
-			UV_PLATFORM="macos"
-		elif [[ "$OS_TYPE" == "linux" ]]; then
-			UV_PLATFORM="linux"
-		elif [[ "$OS_TYPE" == "windows" ]]; then
-			UV_PLATFORM="windows"
-		fi
-		echo "Target platform: $UV_PLATFORM (current system)"
-	fi
+        # Determine uv target platform to avoid cross-platform dependency conflicts
+        local UV_PLATFORM=""
+        if [[ -n "$RAW_PLATFORM" ]]; then
+                case "$RAW_PLATFORM" in
+                        *linux*|*manylinux* )
+                                UV_PLATFORM="linux"
+                                echo "Target platform: Linux (cross-compilation from $OS_TYPE)"
+                                ;;
+                        *macos*|*darwin* )
+                                UV_PLATFORM="macos"
+                                echo "Target platform: macOS (cross-compilation from $OS_TYPE)"
+                                ;;
+                        *win* )
+                                UV_PLATFORM="windows"
+                                echo "Target platform: Windows (cross-compilation from $OS_TYPE)"
+                                ;;
+                        * )
+                                UV_PLATFORM=""
+                                echo "Target platform: current ($OS_TYPE)"
+                                ;;
+                esac
+        else
+                if [[ "$OS_TYPE" == "darwin" ]]; then
+                        UV_PLATFORM="macos"
+                elif [[ "$OS_TYPE" == "linux" ]]; then
+                        UV_PLATFORM="linux"
+                elif [[ "$OS_TYPE" == "windows" ]]; then
+                        UV_PLATFORM="windows"
+                fi
+                echo "Target platform: $UV_PLATFORM (current system)"
+        fi
 
-	# Set prerelease flag
-	UV_PRERELEASE_FLAG=""
-	if [[ "$PRERELEASE_ALLOW" -eq 1 ]]; then
-		UV_PRERELEASE_FLAG="--prerelease=allow"
-		echo "Prerelease versions: allowed"
-	else
-		echo "Prerelease versions: disallowed"
-	fi
+        # Set prerelease flag
+        UV_PRERELEASE_FLAG=""
+        if [[ "$PRERELEASE_ALLOW" -eq 1 ]]; then
+                UV_PRERELEASE_FLAG="--prerelease=allow"
+                echo "Prerelease versions: allowed"
+        else
+                echo "Prerelease versions: disallowed"
+        fi
 
-	echo "✓ Configuration: platform=${UV_PLATFORM:-current}, python=$UV_PY_VERSION"
+        echo "✓ Configuration: platform=${UV_PLATFORM:-current}, python=$UV_PY_VERSION"
 
-	# ============================================
-	# Step 2: Generate requirements.txt from pyproject.toml
-	# ============================================
-	echo ""
-	echo "=========================================="
-	echo "Step 2: Processing dependencies"
-	echo "=========================================="
+        # ============================================
+        # Step 2: Generate requirements.txt from pyproject.toml
+        # ============================================
+        echo ""
+        echo "=========================================="
+        echo "Step 2: Processing dependencies"
+        echo "=========================================="
 
-	# Inject [tool.uv] config to enable offline wheel usage
-	if [ -f "pyproject.toml" ]; then
-		echo "Found pyproject.toml, injecting [tool.uv] configuration..."
-		inject_uv_into_pyproject "pyproject.toml"
-	fi
+        # Inject [tool.uv] config to enable offline wheel usage
+        if [ -f "pyproject.toml" ]; then
+                echo "Found pyproject.toml, injecting [tool.uv] configuration..."
+                inject_uv_into_pyproject "pyproject.toml"
+        fi
 
-	if [ -f "pyproject.toml" ] && [ ! -f "requirements.txt" ]; then
-		if command -v uv &> /dev/null; then
-			echo "Generating uv.lock file..."
-			uv lock ${UV_PLATFORM:+--python-platform ${UV_PLATFORM}} \
-				--python-version "${UV_PY_VERSION}" ${UV_PRERELEASE_FLAG}
-			if [[ $? -ne 0 ]]; then
-				echo "✗ Error: uv lock failed"
-				exit 1
-			fi
-			echo "✓ uv.lock generated successfully"
+        if [ -f "pyproject.toml" ] && [ ! -f "requirements.txt" ]; then
+                if command -v uv &> /dev/null; then
+                        echo "Generating uv.lock file..."
+                        uv lock ${UV_PLATFORM:+--python-platform ${UV_PLATFORM}} \
+                                --python-version "${UV_PY_VERSION}" ${UV_PRERELEASE_FLAG}
+                        if [[ $? -ne 0 ]]; then
+                                echo "✗ Error: uv lock failed"
+                                exit 1
+                        fi
+                        echo "✓ uv.lock generated successfully"
 
-			echo "Exporting requirements.txt from uv.lock..."
-			uv export --format requirements-txt -o requirements.txt \
-				${UV_PLATFORM:+--python-platform ${UV_PLATFORM}} \
-				--python-version "${UV_PY_VERSION}" ${UV_PRERELEASE_FLAG}
-			if [[ $? -ne 0 ]]; then
-				echo "✗ Error: uv export failed"
-				exit 1
-			fi
-			echo "✓ requirements.txt generated successfully"
-		else
-			echo "✗ Error: pyproject.toml found but uv is not installed"
-			echo "  Please install uv: pip install uv"
-			echo "  Or commit requirements.txt with the plugin"
-			exit 1
-		fi
-	elif [ -f "requirements.txt" ]; then
-		echo "✓ Using existing requirements.txt"
-	fi
+                        echo "Exporting requirements.txt from uv.lock..."
+                        uv export --format requirements-txt -o requirements.txt \
+                                ${UV_PLATFORM:+--python-platform ${UV_PLATFORM}} \
+                                --python-version "${UV_PY_VERSION}" ${UV_PRERELEASE_FLAG}
+                        if [[ $? -ne 0 ]]; then
+                                echo "✗ Error: uv export failed"
+                                exit 1
+                        fi
+                        echo "✓ requirements.txt generated successfully"
+                else
+                        echo "✗ Error: pyproject.toml found but uv is not installed"
+                        echo "  Please install uv: pip install uv"
+                        echo "  Or commit requirements.txt with the plugin"
+                        exit 1
+                fi
+        elif [ -f "requirements.txt" ]; then
+                echo "✓ Using existing requirements.txt"
+        fi
 
-	[ ! -f "requirements.txt" ] && echo "✗ Error: requirements.txt not found" && exit 1
+        [ ! -f "requirements.txt" ] && echo "✗ Error: requirements.txt not found" && exit 1
 
-	# ============================================
-	# Step 3: Download Python dependencies as wheels
-	# ============================================
-	echo ""
-	echo "=========================================="
-	echo "Step 3: Downloading dependencies"
-	echo "=========================================="
-	echo "Index URL: ${PIP_MIRROR_URL}"
-	[ -n "$PIP_PLATFORM" ] && echo "Platform: ${RAW_PLATFORM}"
+        # ============================================
+        # Step 3: Download Python dependencies as wheels
+        # ============================================
+        #
+        # 【重要修复】当使用 --platform + --only-binary=:all: 时，
+        # pip download 不会解析传递依赖！这会导致 black 等间接依赖缺失。
+        # 修复方案：先用 pip install --dry-run --report 解析完整依赖树，
+        # 再按平台分步下载所有 wheel 包。
+        #
+        echo ""
+        echo "=========================================="
+        echo "Step 3: Downloading dependencies"
+        echo "=========================================="
+        echo "Index URL: ${PIP_MIRROR_URL}"
+        [ -n "$PIP_PLATFORM" ] && echo "Platform: ${RAW_PLATFORM}"
 
-	mkdir -p ./wheels
-	echo "Downloading wheels to ./wheels/..."
-	${PIP_CMD} download ${PIP_PLATFORM} --prefer-binary -r requirements.txt -d ./wheels \
-		--index-url ${PIP_MIRROR_URL} --trusted-host mirrors.aliyun.com
-	if [[ $? -ne 0 ]]; then
-		echo "✗ Error: Failed to download dependencies"
-		exit 1
-	fi
+        mkdir -p ./wheels
 
-	# Count downloaded wheels
-	WHEEL_COUNT=$(ls -1 ./wheels/*.whl 2>/dev/null | wc -l)
-	echo "✓ Downloaded $WHEEL_COUNT wheel packages"
+        # ---- 3a: 解析完整依赖树（含传递依赖）----
+        echo ""
+        echo "[3a] Resolving complete dependency tree (including transitive dependencies)..."
 
-	# ============================================
-	# Step 4: Update requirements.txt for offline usage
-	# ============================================
-	echo ""
-	echo "Updating requirements.txt for offline installation..."
-	if [[ "linux" == "$OS_TYPE" ]]; then
-		sed -i '1i\--no-index --find-links=./wheels/' requirements.txt
-		[ -f ".difyignore" ] && IGNORE_PATH=.difyignore || IGNORE_PATH=.gitignore
-		[ -f "$IGNORE_PATH" ] && sed -i '/^wheels\//d' "${IGNORE_PATH}"
-	elif [[ "darwin" == "$OS_TYPE" ]]; then
-		sed -i ".bak" '1i\--no-index --find-links=./wheels/' requirements.txt && rm -f requirements.txt.bak
-		[ -f ".difyignore" ] && IGNORE_PATH=.difyignore || IGNORE_PATH=.gitignore
-		[ -f "$IGNORE_PATH" ] && sed -i ".bak" '/^wheels\//d' "${IGNORE_PATH}" && rm -f "${IGNORE_PATH}.bak"
-	fi
-	echo "✓ requirements.txt updated for offline mode"
+        # 提取 mirror 的 host 用于 --trusted-host
+        PIP_HOST=$(echo "$PIP_MIRROR_URL" | sed -E 's|https?://([^/:]+).*|\1|')
+        TRUSTED_HOST_ARG=""
+        [ -n "$PIP_HOST" ] && TRUSTED_HOST_ARG="--trusted-host ${PIP_HOST}"
 
-	# ============================================
-	# Step 5: Package the plugin
-	# ============================================
-	echo ""
-	echo "=========================================="
-	echo "Step 4: Packaging plugin"
-	echo "=========================================="
+        # 使用 pip install --dry-run --report 获取完整依赖树
+        RESOLVED_REQ="./resolved_requirements.txt"
+        pip install --dry-run \
+                --ignore-installed \
+                --report=./pip_install_report.json \
+                --target=/tmp/_pip_dry_run_empty \
+                --index-url ${PIP_MIRROR_URL} ${TRUSTED_HOST_ARG} \
+                -r requirements.txt \
+                2>&1 || true
 
-	cd ${CURR_DIR} || exit 1
-	chmod 755 ${CURR_DIR}/${CMD_NAME}
+        # 从 report JSON 中提取包名和精确版本
+        python3 -c "
+import json, sys
+try:
+    with open('./pip_install_report.json') as f:
+        report = json.load(f)
+    packages = report.get('install', [])
+    with open('${RESOLVED_REQ}', 'w') as out:
+        for item in packages:
+            meta = item.get('metadata', {})
+            name = meta.get('name', '')
+            version = meta.get('version', '')
+            if name and version:
+                out.write(f'{name}=={version}\n')
+    print(f'  Resolved {len(packages)} packages from dependency tree')
+except Exception as e:
+    print(f'  Warning: Could not parse pip report: {e}', file=sys.stderr)
+    print('  Falling back to raw requirements.txt', file=sys.stderr)
+    import shutil
+    shutil.copy('requirements.txt', '${RESOLVED_REQ}')
+" || cp requirements.txt "$RESOLVED_REQ"
 
-	OUTPUT_PACKAGE="${CURR_DIR}/${PACKAGE_NAME}-${PACKAGE_SUFFIX}.difypkg"
-	echo "Packaging: ${PACKAGE_NAME}"
-	echo "Output: ${OUTPUT_PACKAGE}"
-	echo "Max size: 5120 MB"
+        if [ ! -s "$RESOLVED_REQ" ]; then
+                echo "  [FALLBACK] Report parsing produced empty result, using raw requirements.txt"
+                cp requirements.txt "$RESOLVED_REQ"
+        fi
 
-	${CURR_DIR}/${CMD_NAME} plugin package ${CURR_DIR}/${PACKAGE_NAME} \
-		-o ${OUTPUT_PACKAGE} --max-size 5120
-	if [[ $? -ne 0 ]]; then
-		echo "✗ Error: Packaging failed"
-		exit 1
-	fi
+        RESOLVED_COUNT=$(wc -l < "$RESOLVED_REQ")
+        echo "  Full dependency list (${RESOLVED_COUNT} packages):"
+        cat "$RESOLVED_REQ" | while read line; do echo "    - $line"; done
 
-	# Get file size
-	FILE_SIZE=$(du -h "${OUTPUT_PACKAGE}" | cut -f1)
-	echo ""
-	echo "=========================================="
-	echo "✓ Package created successfully!"
-	echo "=========================================="
-	echo "Location: ${OUTPUT_PACKAGE}"
-	echo "Size: ${FILE_SIZE}"
-	echo "Platform: ${RAW_PLATFORM:-current}"
+        # ---- 3b: 下载 wheel 包 ----
+        DOWNLOAD_SUCCESS=0
+
+        if [[ -n "$PIP_PLATFORM" ]]; then
+                # 跨平台模式：分三步下载确保完整性
+                echo ""
+                echo "[3b-1] Downloading platform-specific wheels (C extensions for ${RAW_PLATFORM})..."
+                ${PIP_CMD} download \
+                        --platform ${RAW_PLATFORM} \
+                        --python-version 3.12 \
+                        --implementation cp \
+                        --abi cp312 \
+                        --only-binary=:all: \
+                        --prefer-binary \
+                        -r "$RESOLVED_REQ" \
+                        -d ./wheels \
+                        --index-url ${PIP_MIRROR_URL} ${TRUSTED_HOST_ARG} \
+                        2>&1 || true
+
+                echo ""
+                echo "[3b-2] Downloading pure Python wheels (platform-independent)..."
+                ${PIP_CMD} download \
+                        --platform any \
+                        --python-version 3.12 \
+                        --prefer-binary \
+                        -r "$RESOLVED_REQ" \
+                        -d ./wheels \
+                        --index-url ${PIP_MIRROR_URL} ${TRUSTED_HOST_ARG} \
+                        2>&1 || true
+
+                echo ""
+                echo "[3b-3] Fallback: downloading without platform constraints (catches missed packages)..."
+                ${PIP_CMD} download \
+                        --prefer-binary \
+                        -r "$RESOLVED_REQ" \
+                        -d ./wheels \
+                        --index-url ${PIP_MIRROR_URL} ${TRUSTED_HOST_ARG} \
+                        2>&1 || true
+        else
+                # 本地平台模式：直接下载
+                echo ""
+                echo "[3b] Downloading wheels for current platform..."
+                ${PIP_CMD} download \
+                        --prefer-binary \
+                        -r "$RESOLVED_REQ" \
+                        -d ./wheels \
+                        --index-url ${PIP_MIRROR_URL} ${TRUSTED_HOST_ARG} \
+                        2>&1
+                if [[ $? -ne 0 ]]; then
+                        echo "✗ Error: Failed to download dependencies"
+                        exit 1
+                fi
+                DOWNLOAD_SUCCESS=1
+        fi
+
+        # ---- 3c: 验证关键依赖是否存在 ----
+        echo ""
+        echo "[3c] Verifying downloaded wheels..."
+
+        MISSING_LIST=""
+        while IFS= read -r req_line; do
+                [[ -z "$req_line" || "$req_line" =~ ^# || "$req_line" =~ ^- ]] && continue
+                PKG_NAME=$(echo "$req_line" | sed 's/[<>=!].*//' | tr '[:upper:]' '[:lower:]' | sed 's/[-_.]/-/g')
+                ALT_NAME=$(echo "$req_line" | sed 's/[<>=!].*//' | tr '[:upper:]' '[:lower:]' | sed 's/-/_/g')
+                if ! ls ./wheels/${PKG_NAME}-*.whl 2>/dev/null | head -1 | grep -q . && \
+                   ! ls ./wheels/${ALT_NAME}-*.whl 2>/dev/null | head -1 | grep -q .; then
+                        MISSING_LIST="${MISSING_LIST}  - ${req_line}\n"
+                fi
+        done < "$RESOLVED_REQ"
+
+        WHEEL_COUNT=$(ls -1 ./wheels/*.whl 2>/dev/null | wc -l)
+
+        if [ -n "$MISSING_LIST" ]; then
+                echo "  ⚠ WARNING: Some packages may be missing from wheels directory:"
+                echo -e "$MISSING_LIST"
+                echo "  Attempting final fallback download for missing packages..."
+
+                # 最后一次尝试：逐个下载缺失的包
+                while IFS= read -r req_line; do
+                        [[ -z "$req_line" || "$req_line" =~ ^# || "$req_line" =~ ^- ]] && continue
+                        PKG_NAME=$(echo "$req_line" | sed 's/[<>=!].*//' | tr '[:upper:]' '[:lower:]' | sed 's/[-_.]/-/g')
+                        ALT_NAME=$(echo "$req_line" | sed 's/[<>=!].*//' | tr '[:upper:]' '[:lower:]' | sed 's/-/_/g')
+                        if ! ls ./wheels/${PKG_NAME}-*.whl 2>/dev/null | head -1 | grep -q . && \
+                           ! ls ./wheels/${ALT_NAME}-*.whl 2>/dev/null | head -1 | grep -q .; then
+                                echo "    Downloading: ${req_line}"
+                                ${PIP_CMD} download \
+                                        --prefer-binary \
+                                        "${req_line}" \
+                                        -d ./wheels \
+                                        --index-url ${PIP_MIRROR_URL} ${TRUSTED_HOST_ARG} \
+                                        2>&1 || echo "    ⚠ Failed: ${req_line}"
+                        fi
+                done < "$RESOLVED_REQ"
+        fi
+
+        # 最终统计
+        WHEEL_COUNT=$(ls -1 ./wheels/*.whl 2>/dev/null | wc -l)
+        echo "✓ Downloaded $WHEEL_COUNT wheel packages total"
+
+        # 清理临时文件
+        rm -f ./pip_install_report.json ./resolved_requirements.txt
+
+        # ============================================
+        # Step 4: Update requirements.txt for offline usage
+        # ============================================
+        echo ""
+        echo "Updating requirements.txt for offline installation..."
+        if [[ "linux" == "$OS_TYPE" ]]; then
+                sed -i '1i\--no-index --find-links=./wheels/' requirements.txt
+                [ -f ".difyignore" ] && IGNORE_PATH=.difyignore || IGNORE_PATH=.gitignore
+                [ -f "$IGNORE_PATH" ] && sed -i '/^wheels\//d' "${IGNORE_PATH}"
+        elif [[ "darwin" == "$OS_TYPE" ]]; then
+                sed -i ".bak" '1i\--no-index --find-links=./wheels/' requirements.txt && rm -f requirements.txt.bak
+                [ -f ".difyignore" ] && IGNORE_PATH=.difyignore || IGNORE_PATH=.gitignore
+                [ -f "$IGNORE_PATH" ] && sed -i ".bak" '/^wheels\//d' "${IGNORE_PATH}" && rm -f "${IGNORE_PATH}.bak"
+        fi
+        echo "✓ requirements.txt updated for offline mode"
+
+        # ============================================
+        # Step 5: Package the plugin
+        # ============================================
+        echo ""
+        echo "=========================================="
+        echo "Step 4: Packaging plugin"
+        echo "=========================================="
+
+        cd ${CURR_DIR} || exit 1
+        chmod 755 ${CURR_DIR}/${CMD_NAME}
+
+        OUTPUT_PACKAGE="${CURR_DIR}/${PACKAGE_NAME}-${PACKAGE_SUFFIX}.difypkg"
+        echo "Packaging: ${PACKAGE_NAME}"
+        echo "Output: ${OUTPUT_PACKAGE}"
+        echo "Max size: 5120 MB"
+
+        ${CURR_DIR}/${CMD_NAME} plugin package ${CURR_DIR}/${PACKAGE_NAME} \
+                -o ${OUTPUT_PACKAGE} --max-size 5120
+        if [[ $? -ne 0 ]]; then
+                echo "✗ Error: Packaging failed"
+                exit 1
+        fi
+
+        # Get file size
+        FILE_SIZE=$(du -h "${OUTPUT_PACKAGE}" | cut -f1)
+        echo ""
+        echo "=========================================="
+        echo "✓ Package created successfully!"
+        echo "=========================================="
+        echo "Location: ${OUTPUT_PACKAGE}"
+        echo "Size: ${FILE_SIZE}"
+        echo "Platform: ${RAW_PLATFORM:-current}"
 }
 
 install_unzip(){
-	if ! command -v unzip &> /dev/null; then
-		echo "Installing unzip ..."
-		yum -y install unzip
-		if [ $? -ne 0 ]; then
-			echo "Install unzip failed."
-			exit 1
-		fi
-	fi
+        if ! command -v unzip &> /dev/null; then
+                echo "Installing unzip ..."
+                yum -y install unzip
+                if [ $? -ne 0 ]; then
+                        echo "Install unzip failed."
+                        exit 1
+                fi
+        fi
 }
 
 print_usage() {
-	echo "usage: $0 [-p platform] [-s package_suffix] [-R] {market|github|local}"
-	echo "-p platform: python packages' platform. Using for crossing repacking.
+        echo "usage: $0 [-p platform] [-s package_suffix] [-R] {market|github|local}"
+        echo "-p platform: python packages' platform. Using for crossing repacking.
         For example: -p manylinux2014_x86_64 or -p manylinux2014_aarch64"
-	echo "-s package_suffix: The suffix name of the output offline package.
+        echo "-s package_suffix: The suffix name of the output offline package.
         For example: -s linux-amd64 or -s linux-arm64"
-	echo "-R: allow pre-release versions during uv resolution (maps to --prerelease=allow)"
-	exit 1
+        echo "-R: allow pre-release versions during uv resolution (maps to --prerelease=allow)"
+        exit 1
 }
 
 while getopts "p:s:R" opt; do
-	case "$opt" in
-		p) RAW_PLATFORM="${OPTARG}"; PIP_PLATFORM="--platform ${OPTARG} --only-binary=:all:" ;;
-		s) PACKAGE_SUFFIX="${OPTARG}" ;;
-		R) PRERELEASE_ALLOW=1 ;;
-		*) print_usage; exit 1 ;;
-	esac
+        case "$opt" in
+                p) RAW_PLATFORM="${OPTARG}"; PIP_PLATFORM="--platform ${OPTARG} --only-binary=:all:" ;;
+                s) PACKAGE_SUFFIX="${OPTARG}" ;;
+                R) PRERELEASE_ALLOW=1 ;;
+                *) print_usage; exit 1 ;;
+        esac
 done
 
 shift $((OPTIND - 1))
 
 echo "$1"
 case "$1" in
-	'market')
-	market $@
-	;;
-	'github')
-	github $@
-	;;
-	'local')
-	_local $@
-	;;
-	*)
+        'market')
+        market $@
+        ;;
+        'github')
+        github $@
+        ;;
+        'local')
+        _local $@
+        ;;
+        *)
 
 print_usage
 exit 1
