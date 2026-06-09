@@ -19,6 +19,12 @@ on:
         description: "Use ARM platform (true = manylinux_2_17_aarch64, false = manylinux_2_17_x86_64)"
         required: true
         default: "false"
+      # ↓↓↓ 新增：可选的 requirements.txt 补丁 ↓↓↓
+      requirements_patch:
+        description: "Sed command to patch requirements.txt (e.g. s/gevent==26.5.0/gevent==25.9.1/). Leave empty to skip patching."
+        required: false
+        type: string
+        default: ""
 
 jobs:
   repackage:
@@ -26,10 +32,11 @@ jobs:
     steps:
       - name: Print workflow inputs
         run: |
-          echo "plugin_author  = ${{ inputs.plugin_author }}"
-          echo "plugin_name    = ${{ inputs.plugin_name }}"
-          echo "plugin_version = ${{ inputs.plugin_version }}"
-          echo "platform_arm   = ${{ inputs.platform_arm }}"
+          echo "plugin_author      = ${{ inputs.plugin_author }}"
+          echo "plugin_name        = ${{ inputs.plugin_name }}"
+          echo "plugin_version     = ${{ inputs.plugin_version }}"
+          echo "platform_arm       = ${{ inputs.platform_arm }}"
+          echo "requirements_patch = '${{ inputs.requirements_patch }}'"
 
       - name: Resolve platform
         run: |
@@ -52,16 +59,72 @@ jobs:
       - name: Make plugin_repackaging.sh executable
         run: chmod +x ./plugin_repackaging.sh
 
-      - name: Run plugin repackaging script
+      # =====================================================
+      # 新增步骤：下载 + 补丁 + 重新打包（仅当填写了补丁时执行）
+      # =====================================================
+      - name: Download and patch plugin package
+        if: inputs.requirements_patch != ''
+        run: |
+          AUTHOR="${{ inputs.plugin_author }}"
+          NAME="${{ inputs.plugin_name }}"
+          VERSION="${{ inputs.plugin_version }}"
+          ORIGINAL_PKG="${AUTHOR}-${NAME}_${VERSION}.difypkg"
+          PATCHED_PKG="patched_${ORIGINAL_PKG}"
+          DOWNLOAD_URL="https://marketplace.dify.ai/api/v1/plugins/${AUTHOR}/${NAME}/${VERSION}/download"
+
+          echo "==> Downloading from marketplace..."
+          curl -L -o "$ORIGINAL_PKG" "$DOWNLOAD_URL"
+
+          echo "==> Extracting..."
+          WORK_DIR="patch_work"
+          mkdir -p "$WORK_DIR"
+          unzip "$ORIGINAL_PKG" -d "$WORK_DIR"
+
+          echo "==> Original requirements.txt:"
+          cat "$WORK_DIR/requirements.txt"
+
+          echo "==> Applying patch: sed -i '${{ inputs.requirements_patch }}'"
+          sed -i '${{ inputs.requirements_patch }}' "$WORK_DIR/requirements.txt"
+
+          echo "==> Patched requirements.txt:"
+          cat "$WORK_DIR/requirements.txt"
+
+          echo "==> Re-packaging into $PATCHED_PKG ..."
+          cd "$WORK_DIR"
+          zip -r "../$PATCHED_PKG" .
+          cd ..
+          rm -rf "$WORK_DIR" "$ORIGINAL_PKG"
+
+          # 保存补丁包路径供后续步骤使用
+          echo "PATCHED_PKG=$PATCHED_PKG" >> "$GITHUB_ENV"
+
+      # =====================================================
+      # 原始步骤：不走补丁，直接从市场下载
+      # =====================================================
+      - name: Run plugin repackaging script (market)
+        if: inputs.requirements_patch == ''
         run: |
           PIP_MIRROR_URL=https://pypi.org/simple \
           ./plugin_repackaging.sh \
           -p ${{ env.PIP_PLATFORM }} \
           -s ${{ env.PACKAGE_SUFFIX }} \
           market \
-          "${{ github.event.inputs.plugin_author }}" \
-          "${{ github.event.inputs.plugin_name }}" \
-          "${{ github.event.inputs.plugin_version }}"
+          "${{ inputs.plugin_author }}" \
+          "${{ inputs.plugin_name }}" \
+          "${{ inputs.plugin_version }}"
+
+      # =====================================================
+      # 新增步骤：走补丁，使用本地已修改的包
+      # =====================================================
+      - name: Run plugin repackaging script (local patched)
+        if: inputs.requirements_patch != ''
+        run: |
+          PIP_MIRROR_URL=https://pypi.org/simple \
+          ./plugin_repackaging.sh \
+          -p ${{ env.PIP_PLATFORM }} \
+          -s ${{ env.PACKAGE_SUFFIX }} \
+          local \
+          "$PATCHED_PKG"
 
       - name: Find repackaged artifact
         run: |
@@ -70,7 +133,7 @@ jobs:
             echo "No *-${PACKAGE_SUFFIX}.difypkg artifact found!"
             exit 1
           fi
-      
+
           echo "ARTIFACT_PATH=$ARTIFACT_PATH" >> $GITHUB_ENV
           echo "ARTIFACT_NAME=$(basename "$ARTIFACT_PATH")" >> $GITHUB_ENV
 
